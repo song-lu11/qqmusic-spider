@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>音乐时间线</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0"/>
+<style>
+:root{--bg:#0a0a0a;--surface:#111;--card:#161616;--text:#f0f0f0;--sub:#999;--muted:#666;--accent:#1ed760;--accent2:#e94560;--border:rgba(255,255,255,0.06);--radius:12px;--shadow:0 4px 24px rgba(0,0,0,0.5)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Inter',-apple-system,sans-serif;line-height:1.5;overflow-x:hidden}
+
+/* header */
+header{position:sticky;top:0;z-index:100;background:rgba(10,10,10,0.85);backdrop-filter:blur(24px) saturate(1.5);-webkit-backdrop-filter:blur(24px);border-bottom:1px solid var(--border);padding:14px 32px;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+header h1{font-size:20px;font-weight:700;letter-spacing:-0.5px;white-space:nowrap;display:flex;align-items:center;gap:10px}
+header h1 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+#singer-tabs{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+#singer-tabs button{background:var(--card);border:1px solid var(--border);color:var(--sub);padding:7px 18px;border-radius:24px;cursor:pointer;font-size:13px;font-weight:500;transition:all .25s;font-family:inherit;letter-spacing:0.3px}
+#singer-tabs button:hover{background:var(--accent);border-color:var(--accent);color:#000;font-weight:600}
+#singer-tabs button.active{background:var(--accent);border-color:var(--accent);color:#000;font-weight:600}
+#stats{font-size:12px;color:var(--muted);white-space:nowrap}
+
+/* timeline */
+main{max-width:1400px;margin:0 auto;padding:36px 24px 100px}
+.year-group{margin-bottom:52px;opacity:0;transform:translateY(16px);animation:fadeUp .5s forwards}
+@keyframes fadeUp{to{opacity:1;transform:translateY(0)}}
+.year-label{font-size:36px;font-weight:800;letter-spacing:-1.5px;margin-bottom:20px;display:flex;align-items:baseline;gap:12px}
+.year-label::after{content:'';flex:1;height:1px;background:linear-gradient(to right,var(--accent),transparent)}
+.year-label .count{font-size:14px;font-weight:400;color:var(--muted)}
+.song-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+
+/* card */
+.song-card{background:var(--card);border-radius:var(--radius);overflow:hidden;cursor:pointer;transition:all .3s cubic-bezier(.4,0,.2,1);border:1px solid transparent;position:relative}
+.song-card:hover{transform:translateY(-4px);border-color:var(--border);box-shadow:0 12px 40px rgba(0,0,0,0.6)}
+.song-card:hover .card-img img{transform:scale(1.08)}
+.card-img{width:100%;aspect-ratio:1;overflow:hidden;background:linear-gradient(135deg,#1a1a2e,#16213e);display:flex;align-items:center;justify-content:center;font-size:48px;position:relative}
+.card-img img{width:100%;height:100%;object-fit:cover;transition:transform .5s ease}
+.card-img::after{content:'';position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,0.4) 0%,transparent 40%);opacity:0;transition:opacity .3s}
+.song-card:hover .card-img::after{opacity:1}
+.card-img .play-btn{position:absolute;bottom:8px;right:8px;width:40px;height:40px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;opacity:0;transform:translateY(8px);transition:all .3s;z-index:2;box-shadow:0 4px 16px rgba(29,215,96,0.4)}
+.song-card:hover .play-btn{opacity:1;transform:translateY(0)}
+.card-info{padding:14px}
+.card-info h3{font-size:14px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:6px}
+.card-info .meta{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.card-info .meta .date{color:var(--accent);font-weight:500}
+.card-info .meta .album{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);backdrop-filter:blur(8px);z-index:200;align-items:center;justify-content:center}
+.modal-overlay.active{display:flex}
+.modal{background:var(--surface);border-radius:20px;max-width:680px;width:94%;max-height:90vh;overflow-y:auto;padding:32px;border:1px solid var(--border);box-shadow:0 24px 80px rgba(0,0,0,0.6);animation:modalIn .3s ease}
+@keyframes modalIn{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+.modal-close{float:right;width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.08);border:none;color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.2s}
+.modal-close:hover{background:rgba(255,255,255,.15)}
+.modal-header{display:flex;gap:24px;align-items:flex-start}
+.modal-cover{width:160px;height:160px;border-radius:12px;flex-shrink:0;overflow:hidden;background:var(--card);box-shadow:0 8px 32px rgba(0,0,0,0.4)}
+.modal-cover img{width:100%;height:100%;object-fit:cover}
+.modal-info h2{font-size:24px;font-weight:700;margin-bottom:4px;letter-spacing:-0.5px}
+.modal-info .artist{font-size:15px;color:var(--sub);margin-bottom:6px}
+.modal-info .meta{font-size:13px;color:var(--muted);line-height:1.8}
+.btn-play{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:10px 28px;border-radius:24px;border:none;background:var(--accent);color:#000;font-size:14px;font-weight:700;cursor:pointer;transition:.2s;font-family:inherit}
+.btn-play:hover{filter:brightness(1.15);transform:scale(1.04)}
+.btn-play.playing{background:var(--accent2);color:#fff}
+
+/* comments */
+.comments{margin-top:28px;border-top:1px solid var(--border);padding-top:20px}
+.comments h3{font-size:14px;font-weight:600;color:var(--sub);margin-bottom:12px;text-transform:uppercase;letter-spacing:1px}
+.comment{padding:12px 0;border-bottom:1px solid var(--border)}
+.comment .nick{font-size:12px;color:var(--muted);margin-bottom:2px}
+.comment .text{font-size:14px;line-height:1.7}
+.comment .likes{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* states */
+.empty{text-align:center;padding:80px;color:var(--muted)}
+.empty .icon{font-size:64px;margin-bottom:16px;display:block}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-track{background:var(--bg)}::-webkit-scrollbar-thumb{background:#555;border-radius:4px}::-webkit-scrollbar-thumb:hover{background:#888}
+
+@media(max-width:768px){header{padding:12px 16px}main{padding:24px 12px}.song-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.modal-header{flex-direction:column;align-items:center;text-align:center}}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="dot"></span>音乐时间线</h1>
+  <div id="singer-tabs"></div>
+  <nav style="display:flex;gap:2px;margin-left:4px;background:var(--card);border-radius:24px;padding:3px;border:1px solid var(--border)">
+    <a href="/" style="background:var(--accent);color:#000;text-decoration:none;padding:8px 20px;border-radius:22px;font-size:13px;font-weight:600">时间线</a>
+    <a href="/stats" style="color:var(--sub);text-decoration:none;padding:8px 20px;border-radius:22px;font-size:13px;font-weight:500">数据</a>
+  </nav>
+  <span id="stats"></span>
+</header>
+<main id="timeline"><div class="empty"><span class="icon">🎵</span>加载中...</div></main>
+
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+let audio=null,currentArtist='';
+
+async function init(){
+  const r=await fetch('/api/artists'),artists=await r.json();
+  if(!artists.length)return;
+  const tabs=document.getElementById('singer-tabs');
+  artists.forEach(a=>{
+    const b=document.createElement('button');
+    b.textContent=a.name;b.onclick=()=>loadSinger(a.name);tabs.appendChild(b);
+  });
+  currentArtist=artists[0].name;tabs.children[0].classList.add('active');
+  loadSinger(currentArtist);
+}
+
+async function loadSinger(name){
+  currentArtist=name;
+  document.querySelectorAll('#singer-tabs button').forEach(b=>b.classList.toggle('active',b.textContent===name));
+  document.getElementById('timeline').innerHTML='<div class=empty><span class=icon>🎵</span>加载中...</div>';
+
+  const r=await fetch('/api/songs?artist='+encodeURIComponent(name)),grouped=await r.json();
+  const years=Object.keys(grouped).sort();let total=0;
+
+  document.getElementById('timeline').innerHTML=years.map(year=>{
+    const songs=grouped[year];total+=songs.length;
+    return`<div class=year-group style=animation-delay:${years.indexOf(year)*0.03}s>
+      <div class=year-label>${year}<span class=count>${songs.length}首</span></div>
+      <div class=song-grid>${songs.map(s=>{
+        const cov=s.cover_path||'',covN=encodeURIComponent(cov.split(/[\\/]/).pop());
+        const dt=s.release_date?s.release_date.slice(5):'';
+        const alb=s.album||'';
+        return`<div class=song-card onclick="openDetail('${s.songmid}')">
+          <div class=card-img>
+            ${cov?`<img src="/cover/${covN}" loading=lazy>`:'🎵'}
+            <div class=play-btn><span style=font-size:20px;color:#000>▶</span></div>
+          </div>
+          <div class=card-info>
+            <h3>${s.title}</h3>
+            <div class=meta>${dt?`<span class=date>${dt}</span>`:''}${alb?`<span class=album>${alb}</span>`:''}</div>
+          </div>
+        </div>`;
+      }).join('')}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('stats').textContent=`${total}首 · ${years.length}年`;
+}
+
+async function openDetail(songmid){
+  const o=document.getElementById('modal-overlay'),m=document.getElementById('modal');
+  m.innerHTML='<div class=empty>加载中...</div>';o.classList.add('active');
+  const r=await fetch('/api/song/'+songmid),s=await r.json();
+  if(s.error){m.innerHTML='<p>未找到</p>';return}
+  const cov=s.cover_path||'',covN=encodeURIComponent(cov.split(/[\\/]/).pop());
+  const hasAudio=s.file_path&&s.file_path.length>0;
+  m.innerHTML=`
+    <button class=modal-close onclick=closeModal()>✕</button>
+    <div class=modal-header>
+      <div class=modal-cover>${cov?`<img src="/cover/${covN}">`:'🎵'}</div>
+      <div class=modal-info>
+        <h2>${s.title}</h2>
+        <div class=artist>${s.artist}</div>
+        <div class=meta>
+          ${s.album?'💿 '+s.album+'<br>':''}
+          ${s.release_date?'📅 '+s.release_date+' · ':''}
+          💬 ${s.comment_count||0}条评论
+        </div>
+        ${hasAudio?`<button class=btn-play id=play-btn onclick="toggleAudio('${s.songmid}',this)">▶ 播放</button>`:''}
+      </div>
+    </div>
+    <div class=comments>
+      <h3>热门评论</h3>
+      ${(s.comments||[]).map(c=>`
+        <div class=comment>
+          <div class=nick>${c.nickname} · ${c.comment_time||''}</div>
+          <div class=text>${c.content.replace(/\n/g,'<br>')}</div>
+          <div class=likes>👍 ${fmtNum(c.like_count)}</div>
+        </div>
+      `).join('')||'<div class=empty>暂无评论</div>'}
+    </div>`;
+}
+
+function toggleAudio(songmid,btn){
+  if(audio&&!audio.paused){audio.pause();audio=null;btn.textContent='▶ 播放';btn.classList.remove('playing');return}
+  audio=new Audio('/audio/'+songmid);audio.play();btn.textContent='⏸ 暂停';btn.classList.add('playing');
+  audio.onended=()=>{btn.textContent='▶ 播放';btn.classList.remove('playing')};
+}
+function closeModal(){document.getElementById('modal-overlay').classList.remove('active');if(audio){audio.pause();audio=null}}
+function fmtNum(n){if(!n)return'';n=+n;if(n>=1e8)return(n/1e8).toFixed(1)+'亿';if(n>=1e4)return(n/1e4).toFixed(1)+'万';return n.toString()}
+init();
+</script>
+</body>
+</html>

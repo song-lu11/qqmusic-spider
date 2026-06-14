@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>数据仪表盘</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#060606;--surface:#0d0d0d;--card:#121212;--text:#f0f0f0;--sub:#888;--muted:#555;--accent:#1ed760;--border:rgba(255,255,255,0.05);--r:18px}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 60% at 30% 20%,rgba(30,215,96,0.02),transparent),radial-gradient(ellipse 60% 80% at 80% 70%,rgba(74,158,255,0.02),transparent);pointer-events:none;z-index:0}
+
+/* header */
+header{position:sticky;top:0;z-index:100;background:rgba(6,6,6,0.85);backdrop-filter:blur(30px);border-bottom:1px solid var(--border);padding:14px 40px;display:flex;align-items:center;gap:20px}
+header h1{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+header h1 .pulse{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(30,215,96,0.6)}50%{box-shadow:0 0 0 8px rgba(30,215,96,0)}}
+header nav{display:flex;gap:2px;margin-left:auto;background:var(--card);border-radius:24px;padding:3px;border:1px solid var(--border)}
+header nav a{color:var(--sub);text-decoration:none;padding:7px 18px;border-radius:22px;font-size:12px;font-weight:500;transition:.3s}
+header nav a.active{background:var(--accent);color:#000;font-weight:600}
+
+main{position:relative;z-index:1;max-width:1440px;margin:0 auto;padding:32px 40px}
+
+/* ── 1. KPI 卡片 ── */
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:32px}
+.kpi-card{background:var(--card);border-radius:var(--r);padding:26px 28px 22px;border:1px solid var(--border);position:relative;overflow:hidden;transition:all .35s}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.kpi-card:nth-child(1)::before{background:var(--accent)}
+.kpi-card:nth-child(2)::before{background:#4a9eff}
+.kpi-card:nth-child(3)::before{background:#f5c518}
+.kpi-card:nth-child(4)::before{background:#e94560}
+.kpi-card:hover{transform:translateY(-3px);border-color:rgba(255,255,255,0.1);box-shadow:0 16px 48px rgba(0,0,0,0.5)}
+.kpi-card .lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.8px;margin-bottom:12px}
+.kpi-card .val{font-size:46px;font-weight:900;letter-spacing:-2px;line-height:1}
+.kpi-card .sub{font-size:11px;color:var(--sub);margin-top:6px}
+
+/* ── 2. 创作年代图 ── */
+.section-divider{height:1px;background:var(--border);margin:0 0 32px}
+.chart-wrap{background:var(--card);border-radius:var(--r);padding:28px 32px;border:1px solid var(--border);margin-bottom:24px;overflow:hidden}
+.chart-wrap .title-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.chart-wrap .title-row h3{font-size:12px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:1.5px;display:flex;align-items:center;gap:8px}
+.chart-wrap .title-row h3 .dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.chart-wrap .title-row .hint{font-size:10px;color:var(--muted);letter-spacing:0.5px}
+
+#year-chart svg{display:block;width:100%}
+.bar-group{transition:opacity .25s}
+.bar-group:hover rect{opacity:1!important}
+.bar-group:not(:hover) rect{opacity:0.4}
+
+/* ── 3. 歌手分布 ── */
+.dist-row{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px}
+.dist-box{background:var(--card);border-radius:var(--r);padding:28px 32px;border:1px solid var(--border)}
+.dist-box .title-row{display:flex;align-items:center;gap:8px;margin-bottom:22px}
+.dist-box .title-row .dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.dist-box .title-row h3{font-size:12px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:1.5px}
+
+/* donut */
+.donut-area{display:flex;align-items:center;justify-content:center;gap:36px}
+.donut-svg{flex-shrink:0;position:relative}
+.donut-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+.donut-center .big{font-size:30px;font-weight:900;letter-spacing:-1px}
+.donut-center .small{font-size:10px;color:var(--sub)}
+.donut-arc{cursor:pointer;transition:opacity .2s}
+.donut-arc:hover{opacity:1!important;filter:brightness(1.3)}
+.dlegend{display:flex;flex-direction:column;gap:8px}
+.ditem{display:flex;align-items:center;gap:10px;padding:6px 12px;border-radius:8px;cursor:pointer;transition:.15s;font-size:13px}
+.ditem:hover{background:rgba(255,255,255,0.03)}
+.ditem .sw{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.ditem .dn{flex:1;font-weight:500}
+.ditem .dc{color:var(--sub);font-size:11px}
+
+/* stacked bar */
+.stacked-bars{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.stacked-bars .track{flex:1;height:48px;background:rgba(255,255,255,0.02);border-radius:10px;overflow:hidden;display:flex}
+.stacked-bars .seg{cursor:pointer;transition:all .25s;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#000}
+.stacked-bars .seg:hover{filter:brightness(1.2)}
+.stacked-bars .total-label{font-size:20px;font-weight:900;width:56px;text-align:right;flex-shrink:0}
+.singer-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.s-card{background:rgba(255,255,255,0.02);border-radius:12px;padding:16px 12px;text-align:center;border:1px solid transparent;transition:.25s;cursor:pointer}
+.s-card:hover{border-color:rgba(255,255,255,0.08);background:rgba(255,255,255,0.04)}
+.s-card .sc-num{font-size:28px;font-weight:900;letter-spacing:-1px}
+.s-card .sc-name{font-size:11px;color:var(--sub);margin-top:4px}
+
+/* ── 4. 筛选 + 表格 ── */
+.filters{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+.chip{padding:8px 20px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;font-family:inherit;background:transparent}
+.chip.active{color:#000!important}
+.chip:hover{transform:translateY(-1px)}
+
+.table-box{background:var(--card);border-radius:var(--r);padding:24px 30px;border:1px solid var(--border)}
+.toolbar{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.search-input{flex:1;background:var(--surface);border:1px solid var(--border);color:var(--text);padding:9px 16px;border-radius:10px;font-size:12px;font-family:inherit;outline:none;transition:.2s}
+.search-input:focus{border-color:var(--accent)}
+.search-input::placeholder{color:var(--muted)}
+.sort-btns{display:flex;gap:4px}
+.sort-btn{background:transparent;border:1px solid var(--border);color:var(--sub);padding:7px 14px;border-radius:8px;cursor:pointer;font-size:11px;font-weight:500;transition:.2s;font-family:inherit}
+.sort-btn:hover{color:var(--text)}
+.sort-btn.on{background:var(--accent);color:#000;border-color:var(--accent)}
+table{width:100%;border-collapse:collapse}
+thead th{color:var(--muted);font-weight:500;padding:10px 14px 12px;font-size:10px;text-transform:uppercase;letter-spacing:1px;border-bottom:2px solid var(--border);position:sticky;top:0;background:var(--card)}
+tbody td{padding:11px 14px;font-size:12px;border-bottom:1px solid rgba(255,255,255,0.03)}
+tr.song-row{cursor:pointer;transition:.15s}
+tr.song-row:hover td{background:rgba(255,255,255,0.02)}
+.tag{display:inline-block;padding:2px 9px;border-radius:10px;font-size:10px;font-weight:600}
+.pagination{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:18px}
+.pagination button{background:var(--surface);border:1px solid var(--border);color:var(--text);width:34px;height:34px;border-radius:8px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:.2s}
+.pagination button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.pagination button:disabled{opacity:0.3;cursor:default}
+.pagination span{font-size:13px;color:var(--sub)}
+.empty-state{text-align:center;padding:40px;color:var(--muted);font-size:14px}
+
+/* drawer */
+.drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);z-index:200;opacity:0;pointer-events:none;transition:opacity .3s}
+.drawer-overlay.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;right:0;top:0;bottom:0;width:420px;max-width:100vw;background:var(--surface);z-index:201;transform:translateX(100%);transition:transform .35s cubic-bezier(.4,0,.2,1);padding:36px 28px;overflow-y:auto;border-left:1px solid var(--border)}
+.drawer.open{transform:translateX(0)}
+.drawer-close{float:right;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,0.06);border:none;color:var(--text);font-size:16px;cursor:pointer;transition:.2s;display:flex;align-items:center;justify-content:center}
+.drawer-close:hover{background:rgba(255,255,255,0.12)}
+.drawer-cover{margin-bottom:20px}
+.drawer-cover img{width:100%;border-radius:14px}
+.drawer-cover .fallback{width:100%;aspect-ratio:1;border-radius:14px;background:linear-gradient(135deg,#1a1a2e,#16213e);display:flex;align-items:center;justify-content:center;font-size:56px}
+.drawer h3{font-size:22px;font-weight:700;margin-bottom:4px}
+.drawer .artist{font-size:14px;font-weight:600;margin-bottom:10px}
+.drawer .meta{font-size:12px;color:var(--sub);line-height:2;margin-bottom:16px}
+.btn-play{display:inline-flex;align-items:center;gap:6px;padding:10px 24px;border-radius:20px;border:none;background:var(--accent);color:#000;font-size:13px;font-weight:700;cursor:pointer;transition:.2s;font-family:inherit}
+.btn-play:hover{filter:brightness(1.15)}
+
+@media(max-width:900px){.kpi{grid-template-columns:repeat(2,1fr)}.dist-row{grid-template-columns:1fr}.singer-cards{grid-template-columns:repeat(3,1fr)}.donut-area{flex-direction:column}header{padding:10px 16px}main{padding:20px 14px}}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="pulse"></span> 数据面板</h1>
+  <nav><a href="/">时间线</a><a href="/stats" class="active">数据</a></nav>
+</header>
+
+<main>
+  <div class="kpi" id="kpi"></div>
+
+  <div class="chart-wrap">
+    <div class="title-row"><h3><span class="dot"></span>创作年代</h3><span class="hint">悬停高亮 · 五位歌手逐年对比</span></div>
+    <div id="year-chart"></div>
+  </div>
+
+  <div class="dist-row">
+    <div class="dist-box">
+      <div class="title-row"><div class="dot"></div><h3>歌手分布</h3></div>
+      <div class="donut-area" id="donut-area"></div>
+    </div>
+    <div class="dist-box">
+      <div class="title-row"><div class="dot"></div><h3>歌曲数量</h3></div>
+      <div class="stacked-bars" id="stacked-bars"></div>
+      <div class="singer-cards" id="singer-cards"></div>
+    </div>
+  </div>
+
+  <div class="filters" id="filters"></div>
+
+  <div class="table-box">
+    <div class="toolbar">
+      <input class="search-input" id="search-input" placeholder="🔍 搜索歌名或专辑...">
+      <div class="sort-btns">
+        <button class="sort-btn" id="sort-date">📅 日期</button>
+        <button class="sort-btn" id="sort-dur">⏱ 时长</button>
+      </div>
+    </div>
+    <div id="table-content"></div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</main>
+
+<div class="drawer-overlay" id="drawer-overlay" onclick="closeDetail()"></div>
+<div class="drawer" id="drawer"></div>
+
+<script>
+var COLORS={陈奕迅:'#1ed760',林俊杰:'#4a9eff',周杰伦:'#f5c518',薛之谦:'#e94560',李荣浩:'#9b59b6'};
+var ARTISTS=['陈奕迅','林俊杰','周杰伦','薛之谦','李荣浩'];
+var allSongs=[],activeArtists=new Set(ARTISTS),sortKey='release_date',sortDir='asc',page=1,PS=20,audio=null;
+
+function fmtDur(sec){if(!sec)return'-';var m=Math.floor(sec/60),s=sec%60;return m+':'+String(s).padStart(2,'0')}
+function toggleArtist(n){activeArtists.has(n)?activeArtists.delete(n):activeArtists.add(n);refreshAll()}
+
+function bd(){return ARTISTS.map(function(n){
+  var sg=allSongs.filter(function(s){return s.artist===n});
+  return {name:n,color:COLORS[n],songs:sg.length,dates:sg.filter(function(s){return s.release_date}).length,covers:sg.filter(function(s){return s.cover_path}).length};
+})}
+
+// ── KPI ──
+function renderKPI(){
+  var d=bd(),tt=d.reduce(function(s,x){return s+x.songs},0);
+  var ac=d.filter(function(x){return x.songs>0}).length;
+  var dt=d.reduce(function(s,x){return s+x.dates},0),dp=Math.round(dt/tt*100);
+  var cv=d.reduce(function(s,x){return s+x.covers},0),cp=Math.round(cv/tt*100);
+  var items=[
+    {icon:'♪',val:tt,sub:ac+' 位歌手',label:'总歌曲数'},
+    {icon:'◎',val:ac,sub:'华语乐坛',label:'歌手数量'},
+    {icon:'◉',val:dp+'%',sub:dt+' / '+tt+' 首',label:'日期覆盖率'},
+    {icon:'◈',val:cp+'%',sub:cv+' / '+tt+' 首',label:'封面覆盖率'}
+  ];
+  document.getElementById('kpi').innerHTML=items.map(function(k){
+    return '<div class="kpi-card"><div class="lbl">'+k.icon+' '+k.label+'</div><div class="val">'+k.val+'</div><div class="sub">'+k.sub+'</div></div>';
+  }).join('');
+}
+
+// ── 创作年代 ──
+function renderYearChart(){
+  var active=activeArtists,years={};
+  allSongs.forEach(function(s){
+    if(!active.has(s.artist))return;
+    var y=s.release_date?s.release_date.slice(0,4):'';
+    if(!y||y==='0000')return;
+    years[y]=years[y]||{};years[y][s.artist]=(years[y][s.artist]||0)+1;
+  });
+  var sorted=Object.keys(years).sort();
+  if(!sorted.length){document.getElementById('year-chart').innerHTML='<div class="empty-state">暂无数据</div>';return}
+  var maxV=Math.max.apply(null,sorted.map(function(y){return Object.values(years[y]).reduce(function(a,b){return a+b},0)}));
+  var barH=6,gap=3,leftPad=52,rightPad=30,w=1200;
+  var rowW=w-leftPad-rightPad,h=sorted.length*(barH+gap)+16;
+  var html='<svg width="100%" height="'+h+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="xMidYMid meet">';
+  // vertical gridlines every 5 years
+  for(var yi=0;yi<sorted.length;yi+=5){
+    var gy=yi*(barH+gap)+6;
+    html+='<line x1="'+leftPad+'" y1="'+gy+'" x2="'+(w-rightPad)+'" y2="'+gy+'" stroke="rgba(255,255,255,0.03)" stroke-width="1"/>';
+  }
+  sorted.forEach(function(y,yi){
+    var yPos=yi*(barH+gap)+6,tt=Object.values(years[y]).reduce(function(a,b){return a+b},0);
+    html+='<g class="bar-group">';
+    html+='<text x="'+(leftPad-6)+'" y="'+(yPos+barH*.7)+'" text-anchor="end" fill="'+(yi%5===0?'#777':'#333')+'" font-size="10" font-family="Inter">'+(yi%5===0||yi===sorted.length-1?y:'')+'</text>';
+    var x=leftPad;ARTISTS.forEach(function(a){
+      var c=years[y][a]||0;
+      if(c>0){var bw=Math.max(3,(c/maxV)*rowW);html+='<rect x="'+x+'" y="'+yPos+'" width="'+bw+'" height="'+barH+'" fill="'+COLORS[a]+'" rx="1.5" opacity="0.85"/>';x+=bw}
+    });
+    html+='<text x="'+(w-rightPad+4)+'" y="'+(yPos+barH*.7)+'" fill="#555" font-size="9" font-family="Inter">'+tt+'</text>';
+    html+='</g>';
+  });
+  html+='</svg>';
+  document.getElementById('year-chart').innerHTML=html;
+}
+
+// ── 环形图 ──
+function renderDonut(){
+  var d=bd().filter(function(x){return activeArtists.has(x.name)&&x.songs>0});
+  var tt=d.reduce(function(s,x){return s+x.songs},0);
+  var r=82,cx=100,cy=100,sw=24,circ=2*Math.PI*r,off=0;
+  var arcs=d.map(function(x,i){
+    var pct=x.songs/tt,dash=pct*circ,gap=circ-dash;
+    var a='<circle class="donut-arc" r="'+r+'" cx="'+cx+'" cy="'+cy+'" fill="none" stroke="'+x.color+'" stroke-width="'+sw+'" stroke-dasharray="'+dash+' '+gap+'" stroke-dashoffset="'+(off)+'" transform="rotate(-90 '+cx+' '+cy+')" opacity="0.9" data-artist="'+x.name+'"/>';
+    off-=dash;return a;
+  });
+  document.getElementById('donut-area').innerHTML=
+    '<div class="donut-svg"><svg width="220" height="220" viewBox="0 0 200 200">'
+    +'<circle r="'+r+'" cx="'+cx+'" cy="'+cy+'" fill="none" stroke="rgba(255,255,255,0.03)" stroke-width="'+sw+'"/>'
+    +arcs.join('')+'</svg>'
+    +'<div class="donut-center"><div class="big">'+tt+'</div><div class="small">总歌曲</div></div></div>'
+    +'<div class="dlegend">'+d.map(function(x){
+      return '<div class="ditem" onclick="toggleArtist(\''+x.name+'\');refreshAll()"><span class="sw" style="background:'+x.color+'"></span><span class="dn">'+x.name+'</span><span class="dc">'+(x.songs/tt*100).toFixed(0)+'% · '+x.songs+'首</span></div>';
+    }).join('')+'</div>';
+  document.querySelectorAll('.donut-arc').forEach(function(c){
+    c.addEventListener('click',function(){toggleArtist(c.dataset.artist);refreshAll();});
+  });
+}
+
+// ── 堆叠条 + 歌手卡片 ──
+function renderSingerCards(){
+  var d=bd().filter(function(x){return activeArtists.has(x.name)});
+  var tt=d.reduce(function(s,x){return s+x.songs},0);
+  var html='<div class="track">';
+  d.forEach(function(x){html+='<div class="seg" style="width:'+(x.songs/tt*100)+'%;background:'+x.color+'" title="'+x.name+': '+x.songs+'首" onclick="toggleArtist(\''+x.name+'\');refreshAll()">'+(x.songs/tt*100>8?x.songs:'')+'</div>';});
+  html+='</div><div class="total-label">'+tt+'</div>';
+  document.getElementById('stacked-bars').innerHTML=html;
+  document.getElementById('singer-cards').innerHTML=d.map(function(x){
+    return '<div class="s-card" onclick="toggleArtist(\''+x.name+'\');refreshAll()" style="border-left:2px solid '+x.color+'"><div class="sc-num" style="color:'+x.color+'">'+x.songs+'</div><div class="sc-name">'+x.name+'</div></div>';
+  }).join('');
+}
+
+// ── 筛选 ──
+function renderFilters(){
+  document.getElementById('filters').innerHTML=ARTISTS.map(function(n){
+    var on=activeArtists.has(n);
+    return '<button class="chip '+(on?'active':'')+'" style="'+(on?'background:'+COLORS[n]+';color:#000;border-color:'+COLORS[n]:'border:1px solid '+COLORS[n]+';color:'+COLORS[n])+'" onclick="toggleArtist(\''+n+'\')">'+n+'</button>';
+  }).join('');
+}
+
+// ── 表格 ──
+function getFiltered(){
+  var sg=allSongs.filter(function(s){return activeArtists.has(s.artist)});
+  var q=document.getElementById('search-input').value;
+  if(q){var ql=q.toLowerCase();sg=sg.filter(function(s){return(s.title||'').toLowerCase().includes(ql)||(s.album||'').toLowerCase().includes(ql)})}
+  sg.sort(function(a,b){var va=a[sortKey]||'',vb=b[sortKey]||'';return sortDir==='asc'?String(va).localeCompare(String(vb)):String(vb).localeCompare(String(va))});
+  return sg;
+}
+function renderTable(){
+  var sg=getFiltered(),tt=sg.length,pages=Math.ceil(tt/PS)||1;
+  if(page>pages)page=pages;
+  var pg=sg.slice((page-1)*PS,page*PS);
+  document.getElementById('table-content').innerHTML=tt===0?'<div class="empty-state">没有匹配的歌曲</div>'
+    :'<table><thead><tr><th>歌名</th><th>歌手</th><th>专辑</th><th>发行日期</th><th>时长</th></tr></thead><tbody>'
+    +pg.map(function(s){return '<tr class="song-row" onclick="openDetail(\''+s.songmid+'\')">'
+      +'<td style="font-weight:600">'+s.title+'</td>'
+      +'<td><span class="tag" style="background:'+COLORS[s.artist]+'22;color:'+COLORS[s.artist]+'">'+s.artist+'</span></td>'
+      +'<td style="color:var(--sub);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(s.album||'-')+'</td>'
+      +'<td style="color:var(--sub)">'+(s.release_date||'-')+'</td>'
+      +'<td style="color:var(--sub)">'+fmtDur(s.duration)+'</td></tr>'}).join('')+'</tbody></table>';
+  var pb='<button '+(page<=1?'disabled':'')+' id="btn-prev">‹</button>';
+  var nb='<button '+(page>=pages?'disabled':'')+' id="btn-next">›</button>';
+  document.getElementById('pagination').innerHTML=pb+'<span>'+page+' / '+pages+'</span>'+nb;
+  var p=document.getElementById('btn-prev');if(p)p.onclick=function(){page=Math.max(1,page-1);renderTable();};
+  var n=document.getElementById('btn-next');if(n)n.onclick=function(){page=Math.min(pages,page+1);renderTable();};
+}
+function updateSortUI(){
+  var sd=document.getElementById('sort-date'),sr=document.getElementById('sort-dur');
+  sd.className='sort-btn'+(sortKey==='release_date'?' on':'');sd.innerHTML='📅 日期'+(sortKey==='release_date'?(sortDir==='asc'?' ↑':' ↓'):'');
+  sr.className='sort-btn'+(sortKey==='duration'?' on':'');sr.innerHTML='⏱ 时长'+(sortKey==='duration'?(sortDir==='asc'?' ↑':' ↓'):'');
+}
+
+// ── 详情抽屉 ──
+async function openDetail(songmid){
+  var r=await fetch('/api/song/'+songmid),s=await r.json();if(s.error)return;
+  var cov=s.cover_path||'',cn=cov?encodeURIComponent(cov.split(/[\\/]/).pop()):'';
+  document.getElementById('drawer').innerHTML='<button class="drawer-close" onclick="closeDetail()">✕</button>'
+    +'<div class="drawer-cover">'+(cov?'<img src="/cover/'+cn+'">':'<div class="fallback">🎵</div>')+'</div>'
+    +'<h3>'+s.title+'</h3><div class="artist" style="color:'+(COLORS[s.artist]||'var(--text)')+'">'+s.artist+'</div>'
+    +'<div class="meta">'+(s.album?'💿 '+s.album+'<br>':'')+(s.release_date?'📅 '+s.release_date+'<br>':'')+(s.duration?'⏱ '+fmtDur(s.duration)+'<br>':'')+'</div>'
+    +(s.file_path?'<button class="btn-play" onclick="toggleAudio(\''+s.songmid+'\',this)">▶ 播放</button>':'');
+  document.getElementById('drawer').classList.add('open');document.getElementById('drawer-overlay').classList.add('open');
+}
+function closeDetail(){document.getElementById('drawer').classList.remove('open');document.getElementById('drawer-overlay').classList.remove('open');if(audio){audio.pause();audio=null}}
+function toggleAudio(songmid,btn){if(audio&&!audio.paused){audio.pause();audio=null;btn.textContent='▶ 播放';return}audio=new Audio('/audio/'+songmid);audio.play();btn.textContent='⏸ 暂停';audio.onended=function(){btn.textContent='▶ 播放'};}
+
+function refreshAll(){renderKPI();renderYearChart();renderDonut();renderSingerCards();renderFilters();renderTable();}
+
+async function init(){
+  var a=await fetch('/api/artists'),g=await fetch('/api/songs'),ar=await a.json(),gr=await g.json();
+  allSongs=[];
+  for(var y in gr){if(!gr.hasOwnProperty(y))continue;gr[y].forEach(function(s){var aa=s.artist==='Jay Chou'?'周杰伦':(s.artist==='周杰伦微博台'?'周杰伦':s.artist);allSongs.push({...s,artist:aa})})}
+  document.getElementById('search-input').addEventListener('input',function(){page=1;renderTable();});
+  document.getElementById('sort-date').addEventListener('click',function(){if(sortKey==='release_date')sortDir=sortDir==='asc'?'desc':'asc';else{sortKey='release_date';sortDir='asc'}updateSortUI();renderTable();});
+  document.getElementById('sort-dur').addEventListener('click',function(){if(sortKey==='duration')sortDir=sortDir==='asc'?'desc':'asc';else{sortKey='duration';sortDir='asc'}updateSortUI();renderTable();});
+  refreshAll();updateSortUI();
+}
+init();
+</script>
+</body>
+</html>

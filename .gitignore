@@ -1,0 +1,24 @@
+# 数据库
+music.db
+
+# MP3 下载
+downloads/
+
+# 封面图片
+covers/
+
+# Cookie
+cookies.txt
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# 临时文件
+.superpowers/
+*.json
+
+# IDE
+.vscode/
+.idea/
